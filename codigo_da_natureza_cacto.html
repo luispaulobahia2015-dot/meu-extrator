@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Código da Natureza — Extrator + Roteirista CACTO</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+<style>
+  :root {
+    --bg-0: #0a0a0f;
+    --bg-1: #12121a;
+    --bg-2: #1a1a2e;
+    --bg-3: #252540;
+    --accent: #7c3aed;
+    --accent-2: #06b6d4;
+    --accent-glow: rgba(124,58,237,0.35);
+    --text: #e2e8f0;
+    --text-dim: #94a3b8;
+    --success: #22c55e;
+    --danger: #ef4444;
+    --warn: #f59e0b;
+    --glass: rgba(255,255,255,0.04);
+    --glass-border: rgba(255,255,255,0.08);
+    --radius: 14px;
+    --shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg-0);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(ellipse at 20% 20%, rgba(124,58,237,0.12) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 80%, rgba(6,182,212,0.08) 0%, transparent 50%);
+    pointer-events: none; z-index: 0;
+  }
+  .container { max-width: 1100px; margin: 0 auto; padding: 24px; position: relative; z-index: 1; }
+  header { text-align: center; padding: 40px 20px 20px; }
+  header h1 {
+    font-size: 2.4rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, #a78bfa, #22d3ee);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: -1px;
+  }
+  header p { color: var(--text-dim); margin-top: 8px; font-size: 1.05rem; }
+  .card {
+    background: var(--glass);
+    backdrop-filter: blur(16px);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius);
+    padding: 24px;
+    margin-bottom: 20px;
+    box-shadow: var(--shadow);
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .card:hover { box-shadow: 0 12px 40px rgba(0,0,0,0.5); }
+  .step-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    font-weight: 700; font-size: 0.9rem; margin-right: 10px;
+    box-shadow: 0 0 12px var(--accent-glow);
+  }
+  .step-title { font-size: 1.2rem; font-weight: 700; display: flex; align-items: center; margin-bottom: 16px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tab-btn {
+    padding: 10px 20px; border-radius: 10px; border: 1px solid var(--glass-border);
+    background: var(--bg-2); color: var(--text-dim); cursor: pointer;
+    font-weight: 600; transition: all 0.2s; font-size: 0.95rem;
+  }
+  .tab-btn.active {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #fff; border-color: transparent;
+    box-shadow: 0 4px 16px var(--accent-glow);
+  }
+  .tab-btn:hover:not(.active) { background: var(--bg-3); color: var(--text); }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  input[type="file"], input[type="text"], input[type="number"], select, textarea {
+    width: 100%; padding: 12px 16px; border-radius: 10px;
+    border: 1px solid var(--glass-border); background: var(--bg-1);
+    color: var(--text); font-size: 1rem; outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+  textarea { min-height: 80px; resize: vertical; font-family: inherit; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  @media (max-width: 768px) {
+    .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    header h1 { font-size: 1.7rem; }
+  }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-weight: 600; margin-bottom: 6px; color: var(--text-dim); font-size: 0.9rem; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px 24px; border-radius: 10px; border: none;
+    font-weight: 700; font-size: 1rem; cursor: pointer; transition: all 0.2s;
+    color: #fff;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow: 0 4px 16px var(--accent-glow);
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 24px var(--accent-glow); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  .btn-secondary { background: var(--bg-3); border: 1px solid var(--glass-border); }
+  .btn-secondary:hover { background: var(--bg-2); }
+  .btn-success { background: linear-gradient(135deg, #16a34a, #22c55e); }
+  .btn-danger { background: linear-gradient(135deg, #dc2626, #ef4444); }
+  .progress-wrap { margin: 16px 0; display: none; }
+  .progress-bar {
+    height: 10px; border-radius: 5px; background: var(--bg-2);
+    overflow: hidden; border: 1px solid var(--glass-border);
+  }
+  .progress-fill {
+    height: 100%; width: 0%; border-radius: 5px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    transition: width 0.3s ease;
+    box-shadow: 0 0 10px var(--accent-glow);
+  }
+  .progress-text { text-align: center; margin-top: 6px; font-size: 0.85rem; color: var(--text-dim); }
+  .frame-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 12px; margin-top: 16px;
+  }
+  .frame-item {
+    position: relative; border-radius: 10px; overflow: hidden;
+    border: 1px solid var(--glass-border); background: var(--bg-1);
+    cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .frame-item:hover { transform: scale(1.03); box-shadow: 0 4px 16px rgba(0,0,0,0.4); }
+  .frame-item img { width: 100%; height: 100px; object-fit: cover; display: block; }
+  .frame-item .ts {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    background: rgba(0,0,0,0.7); color: #fff; font-size: 0.75rem;
+    padding: 4px 6px; text-align: center;
+  }
+  .frame-item .dl {
+    position: absolute; top: 4px; right: 4px;
+    background: rgba(0,0,0,0.6); color: #fff; border: none;
+    border-radius: 6px; padding: 4px 8px; font-size: 0.7rem; cursor: pointer;
+    opacity: 0; transition: opacity 0.2s;
+  }
+  .frame-item:hover .dl { opacity: 1; }
+  .stats { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 12px; }
+  .stat-pill {
+    background: var(--bg-2); border: 1px solid var(--glass-border);
+    border-radius: 20px; padding: 6px 14px; font-size: 0.85rem; color: var(--text-dim);
+  }
+  .stat-pill strong { color: var(--text); }
+  .toggle-row { display: flex; align-items: center; gap: 12px; margin: 10px 0; flex-wrap: wrap; }
+  .switch {
+    position: relative; display: inline-block; width: 48px; height: 26px;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; cursor: pointer; inset: 0;
+    background: var(--bg-3); border-radius: 26px; transition: 0.3s;
+    border: 1px solid var(--glass-border);
+  }
+  .slider::before {
+    position: absolute; content: ''; height: 18px; width: 18px;
+    left: 3px; bottom: 3px; background: #fff; border-radius: 50%; transition: 0.3s;
+  }
+  input:checked + .slider { background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+  input:checked + .slider::before { transform: translateX(22px); }
+  .toggle-label { font-weight: 600; font-size: 0.95rem; }
+  .toggle-desc { font-size: 0.8rem; color: var(--text-dim); margin-left: 60px; margin-top: -6px; }
+  .result-tabs { display: flex; gap: 8px; margin-bottom: 12px; border-bottom: 1px solid var(--glass-border); padding-bottom: 8px; }
+  .result-tab {
+    padding: 8px 16px; border-radius: 8px; cursor: pointer;
+    font-weight: 600; font-size: 0.9rem; color: var(--text-dim);
+    border: 1px solid transparent; transition: all 0.2s;
+  }
+  .result-tab.active { background: var(--bg-2); color: var(--text); border-color: var(--glass-border); }
+  .result-pane { display: none; }
+  .result-pane.active { display: block; animation: fadeIn 0.3s ease; }
+  .pre-box {
+    background: var(--bg-1); border: 1px solid var(--glass-border);
+    border-radius: 10px; padding: 16px; white-space: pre-wrap;
+    font-family: 'Fira Code', 'Consolas', monospace; font-size: 0.9rem;
+    max-height: 500px; overflow-y: auto; line-height: 1.7;
+  }
+  .copy-btn {
+    float: right; margin-top: -8px;
+    padding: 6px 12px; font-size: 0.8rem;
+  }
+  .alert {
+    padding: 12px 16px; border-radius: 10px; margin-bottom: 16px;
+    border: 1px solid transparent; font-size: 0.9rem;
+  }
+  .alert-info { background: rgba(6,182,212,0.1); border-color: rgba(6,182,212,0.3); color: #67e8f9; }
+  .alert-warn { background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.3); color: #fcd34d; }
+  .alert-success { background: rgba(34,197,94,0.1); border-color: rgba(34,197,94,0.3); color: #86efac; }
+  .hidden { display: none !important; }
+  .video-preview { width: 100%; max-height: 320px; border-radius: 10px; margin-bottom: 12px; background: #000; }
+  .spinner {
+    display: inline-block; width: 18px; height: 18px;
+    border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff;
+    border-radius: 50%; animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .footer { text-align: center; padding: 30px; color: var(--text-dim); font-size: 0.85rem; }
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-track { background: var(--bg-0); }
+  ::-webkit-scrollbar-thumb { background: var(--bg-3); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+  .api-status { font-size: 0.8rem; padding: 4px 10px; border-radius: 6px; display: inline-block; margin-left: 8px; }
+  .api-status.ok { background: rgba(34,197,94,0.15); color: var(--success); }
+  .api-status.err { background: rgba(239,68,68,0.15); color: var(--danger); }
+  .api-status.warn { background: rgba(245,158,11,0.15); color: var(--warn); }
+</style>
+</head>
+<body>
+<div class="container">
+
+<header>
+  <h1>🎬 Código da Natureza</h1>
+  <p>Extrator de frames + Roteirista CACTO para YouTube Shorts</p>
+</header>
+
+<!-- PASSO 1: VÍDEO -->
+<div class="card" id="step1">
+  <div class="step-title"><span class="step-badge">1</span> Carregar Vídeo</div>
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('upload')">📁 Upload Local</button>
+    <button class="tab-btn" onclick="switchTab('link')">🔗 Link do Vídeo</button>
+  </div>
+  <div id="tab-upload" class="tab-content active">
+    <div class="field">
+      <label>Selecione o vídeo do seu computador</label>
+      <input type="file" id="videoFile" accept="video/*" onchange="handleFile(this)">
+    </div>
+  </div>
+  <div id="tab-link" class="tab-content">
+    <div class="field">
+      <label>URL direta do vídeo (.mp4, .webm, .ogg)</label>
+      <input type="text" id="videoUrl" placeholder="https://exemplo.com/video.mp4">
+      <p style="font-size:0.8rem;color:var(--text-dim);margin-top:6px;">⚠️ Links do YouTube/Instagram/TikTok não funcionam diretamente. Use uma URL direta do arquivo.</p>
+    </div>
+    <button class="btn btn-secondary" onclick="loadFromUrl()">Carregar do Link</button>
+  </div>
+  <video id="preview" class="video-preview hidden" controls playsinline></video>
+  <div class="stats hidden" id="videoStats"></div>
+</div>
+
+<!-- PASSO 2: CONFIGURAÇÕES -->
+<div class="card hidden" id="step2">
+  <div class="step-title"><span class="step-badge">2</span> Configurar Extração</div>
+  <div class="grid-4">
+    <div class="field">
+      <label>Quantidade de frames</label>
+      <input type="number" id="frameCount" value="12" min="1" max="100">
+    </div>
+    <div class="field">
+      <label>Largura (px)</label>
+      <input type="number" id="frameWidth" value="640" min="100" max="1920">
+    </div>
+    <div class="field">
+      <label>Formato</label>
+      <select id="frameFormat">
+        <option value="image/jpeg">JPEG</option>
+        <option value="image/png">PNG</option>
+        <option value="image/webp">WebP</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Qualidade (0.1 - 1.0)</label>
+      <input type="number" id="frameQuality" value="0.85" min="0.1" max="1.0" step="0.05">
+    </div>
+  </div>
+  <div class="field" style="margin-top:10px;">
+    <label>Duração do Shorts</label>
+    <select id="shortDuration">
+      <option value="auto">🤖 Automático (baseado no vídeo)</option>
+      <option value="30-40">30–40 segundos</option>
+      <option value="40-50">40–50 segundos</option>
+      <option value="45-55">45–55 segundos</option>
+      <option value="55-65">55–65 segundos</option>
+      <option value="60-70">60–70 segundos</option>
+    </select>
+  </div>
+  <button class="btn btn-primary" id="extractBtn" onclick="startExtraction()">
+    <span>▶️ Extrair Frames</span>
+  </button>
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-text" id="progressText">Preparando...</div>
+  </div>
+  <div class="frame-grid hidden" id="frameGrid"></div>
+  <div class="hidden" id="frameActions" style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;">
+    <button class="btn btn-success" onclick="downloadAll()">📦 Baixar Todos (ZIP)</button>
+    <button class="btn btn-secondary" onclick="clearFrames()">🗑️ Limpar</button>
+  </div>
+</div>
+
+<!-- PASSO 3: OPÇÕES DO ROTEIRO -->
+<div class="card hidden" id="step3">
+  <div class="step-title"><span class="step-badge">3</span> Opções do Roteiro</div>
+
+  <div class="toggle-row">
+    <label class="switch"><input type="checkbox" id="toggleNatural" checked><span class="slider"></span></label>
+    <span class="toggle-label">🌿 Estilo Natural</span>
+  </div>
+  <p class="toggle-desc">Linguagem conversacional, apelidos carismáticos, comparações criativas, humor leve e microrretenção.</p>
+
+  <div class="toggle-row">
+    <label class="switch"><input type="checkbox" id="toggleYoutube" checked><span class="slider"></span></label>
+    <span class="toggle-label">▶️ Pacote YouTube</span>
+  </div>
+  <p class="toggle-desc">Gera título, descrição, hashtags, tags SEO, thumbnail, overlays e comentário pinado prontos para upload.</p>
+
+  <div class="toggle-row">
+    <label class="switch"><input type="checkbox" id="toggleTranscription"><span class="slider"></span></label>
+    <span class="toggle-label">📝 Incluir Transcrição (opcional)</span>
+  </div>
+  <p class="toggle-desc">Se houver áudio/transcrição do vídeo, cole abaixo para enriquecer a análise.</p>
+
+  <div class="field hidden" id="transcriptionField">
+    <label>Transcrição do áudio / informações adicionais</label>
+    <textarea id="transcriptionText" placeholder="Cole aqui a transcrição do vídeo ou qualquer informação adicional que ajude na análise..."></textarea>
+  </div>
+
+  <div style="margin-top:16px;">
+    <button class="btn btn-primary" onclick="showApiMode()">⚡ Gerar com API (Automático)</button>
+    <button class="btn btn-secondary" onclick="showExportMode()">📦 Exportar Pacote ZIP</button>
+  </div>
+</div>
+
+<!-- PASSO 4A: API -->
+<div class="card hidden" id="step4a">
+  <div class="step-title"><span class="step-badge">4</span> Gerar com API</div>
+  <div class="alert alert-info">
+    💡 <strong>Dica:</strong> O app detecta o provedor automaticamente pela sua chave. Google Gemini é gratuito — acesse <strong>aistudio.google.com</strong> → "Get API key".
+  </div>
+  <div class="field">
+    <label>Sua chave de API</label>
+    <input type="text" id="apiKey" placeholder="Cole sua chave aqui (sk-..., AIza..., sk-ant-...)" oninput="detectProvider()">
+  </div>
+  <div class="field">
+    <label>Provedor detectado</label>
+    <div id="providerBadge" class="api-status warn">Aguardando chave...</div>
+  </div>
+  <div class="field">
+    <label>Modelo</label>
+    <select id="apiModel">
+      <option value="auto">🤖 Automático (recomendado)</option>
+      <optgroup label="Google Gemini (Grátis)">
+        <option value="gemini-2.0-flash">gemini-2.0-flash ★</option>
+        <option value="gemini-2.0-flash-lite">gemini-2.0-flash-lite</option>
+        <option value="gemini-1.5-flash">gemini-1.5-flash</option>
+        <option value="gemini-1.5-pro">gemini-1.5-pro</option>
+      </optgroup>
+      <optgroup label="OpenAI">
+        <option value="gpt-4o">gpt-4o</option>
+        <option value="gpt-4o-mini">gpt-4o-mini</option>
+        <option value="gpt-4-turbo">gpt-4-turbo</option>
+      </optgroup>
+      <optgroup label="Anthropic">
+        <option value="claude-3-5-sonnet-20241022">claude-3-5-sonnet</option>
+        <option value="claude-3-haiku-20240307">claude-3-haiku</option>
+      </optgroup>
+    </select>
+  </div>
+  <button class="btn btn-primary" id="apiGenBtn" onclick="generateWithApi()">
+    <span id="apiGenText">🚀 Gerar Roteiro</span>
+  </button>
+  <div id="apiResult" class="hidden" style="margin-top:20px;">
+    <div class="result-tabs">
+      <div class="result-tab active" onclick="switchResultTab('roteiro')">📝 Roteiro CACTO</div>
+      <div class="result-tab" onclick="switchResultTab('youtube')">▶️ Pacote YouTube</div>
+    </div>
+    <div id="pane-roteiro" class="result-pane active">
+      <button class="btn btn-secondary copy-btn" onclick="copyPane('roteiroOut')">📋 Copiar</button>
+      <div class="pre-box" id="roteiroOut"></div>
+    </div>
+    <div id="pane-youtube" class="result-pane">
+      <button class="btn btn-secondary copy-btn" onclick="copyPane('youtubeOut')">📋 Copiar</button>
+      <div class="pre-box" id="youtubeOut"></div>
+    </div>
+    <div style="margin-top:12px;display:flex;gap:10px;">
+      <button class="btn btn-success" onclick="downloadResult('roteiro')">💾 Salvar Roteiro .txt</button>
+      <button class="btn btn-success" onclick="downloadResult('youtube')">💾 Salvar YouTube .txt</button>
+    </div>
+  </div>
+</div>
+
+<!-- PASSO 4B: EXPORTAÇÃO -->
+<div class="card hidden" id="step4b">
+  <div class="step-title"><span class="step-badge">4</span> Exportar Pacote ZIP</div>
+  <p style="color:var(--text-dim);margin-bottom:16px;">O app vai gerar um pacote ZIP contendo os melhores frames + prompt CACTO pronto. Você cola <strong>uma única vez</strong> no Kimi/ChatGPT/Claude.</p>
+  <button class="btn btn-primary" id="exportBtn" onclick="exportPackage()">
+    <span id="exportText">📦 Gerar Pacote ZIP</span>
+  </button>
+  <div id="exportDone" class="hidden" style="margin-top:16px;">
+    <div class="alert alert-success">✅ Pacote gerado! Descompacte e siga as instruções do <strong>LEIA-ME.txt</strong>.</div>
+  </div>
+</div>
+
+<div class="footer">
+  Código da Natureza — App 100% offline. Seus dados nunca saem do navegador (exceto chamadas de API, quando usadas).<br>
+  Frames são processados localmente. Chave de API fica apenas no seu dispositivo.
+</div>
+
+</div>
+
+<script>
+// ================== ESTADO ==================
+let videoElement = null;
+let videoDuration = 0;
+let videoResolution = '';
+let extractedFrames = [];
+let selectedFrames = [];
+let currentTab = 'upload';
+
+// ================== UI HELPERS ==================
+function $(id){ return document.getElementById(id); }
+function show(id){ $(id).classList.remove('hidden'); }
+function hide(id){ $(id).classList.add('hidden'); }
+function setText(id, txt){ $(id).textContent = txt; }
+function setHtml(id, html){ $(id).innerHTML = html; }
+
+function switchTab(name){
+  currentTab = name;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  event.target.classList.add('active');
+  $('tab-'+name).classList.add('active');
+}
+
+function switchResultTab(name){
+  document.querySelectorAll('.result-tab').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.result-pane').forEach(c => c.classList.remove('active'));
+  event.target.classList.add('active');
+  $('pane-'+name).classList.add('active');
+}
+
+$('toggleTranscription').addEventListener('change', e => {
+  e.target.checked ? show('transcriptionField') : hide('transcriptionField');
+});
+
+// ================== CARREGAR VÍDEO ==================
+function handleFile(input){
+  const file = input.files[0];
+  if(!file) return;
+  const url = URL.createObjectURL(file);
+  loadVideo(url, file.name);
+}
+
+function loadFromUrl(){
+  const url = $('videoUrl').value.trim();
+  if(!url){ alert('Cole uma URL válida'); return; }
+  loadVideo(url, 'video-online');
+}
+
+function loadVideo(src, name){
+  const vid = $('preview');
+  vid.src = src;
+  vid.classList.remove('hidden');
+  vid.onloadedmetadata = () => {
+    videoDuration = vid.duration;
+    videoResolution = vid.videoWidth + 'x' + vid.videoHeight;
+    videoElement = vid;
+    show('step2');
+    show('videoStats');
+    setHtml('videoStats', `
+      <div class="stat-pill">⏱️ <strong>${fmtTime(videoDuration)}</strong></div>
+      <div class="stat-pill">📐 <strong>${videoResolution}</strong></div>
+      <div class="stat-pill">📁 <strong>${name}</strong></div>
+    `);
+    // Auto-set duration
+    const durSel = $('shortDuration');
+    if(videoDuration <= 15) durSel.value = 'auto';
+    else if(videoDuration <= 30) durSel.value = 'auto';
+    else if(videoDuration <= 60) durSel.value = 'auto';
+    else if(videoDuration <= 120) durSel.value = 'auto';
+  };
+  vid.onerror = () => alert('Erro ao carregar vídeo. Verifique o arquivo/URL.');
+}
+
+function fmtTime(s){
+  const m = Math.floor(s/60);
+  const sec = Math.floor(s%60);
+  return m + ':' + String(sec).padStart(2,'0');
+}
+
+// ================== EXTRAÇÃO DE FRAMES ==================
+async function startExtraction(){
+  if(!videoElement){ alert('Carregue um vídeo primeiro'); return; }
+  const count = parseInt($('frameCount').value) || 12;
+  const width = parseInt($('frameWidth').value) || 640;
+  const format = $('frameFormat').value;
+  const quality = parseFloat($('frameQuality').value) || 0.85;
+
+  extractedFrames = [];
+  selectedFrames = [];
+  const grid = $('frameGrid');
+  grid.innerHTML = '';
+  show('progressWrap');
+  show('frameGrid');
+  $('progressFill').style.width = '0%';
+  setText('progressText', 'Preparando extração...');
+
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  const vid = videoElement;
+
+  // Calculate timestamps evenly distributed
+  const step = videoDuration / (count + 1);
+  const timestamps = [];
+  for(let i=1; i<=count; i++) timestamps.push(i * step);
+
+  for(let i=0; i<timestamps.length; i++){
+    const t = timestamps[i];
+    vid.currentTime = t;
+    await new Promise(r => {
+      const onSeek = () => { vid.removeEventListener('seeked', onSeek); r(); };
+      vid.addEventListener('seeked', onSeek);
+    });
+
+    const aspect = vid.videoHeight / vid.videoHeight;
+    const h = Math.round(width * (vid.videoHeight / vid.videoWidth));
+    canvas.width = width;
+    canvas.height = h;
+    ctx.drawImage(vid, 0, 0, width, h);
+
+    const dataUrl = canvas.toDataURL(format, quality);
+    const ext = format.split('/')[1];
+    const filename = `frame_${String(i+1).padStart(3,'0')}_${fmtTime(t).replace(':','-')}.${ext}`;
+
+    extractedFrames.push({ dataUrl, filename, time: t, timeStr: fmtTime(t) });
+
+    // Render thumbnail
+    const div = document.createElement('div');
+    div.className = 'frame-item';
+    div.innerHTML = `
+      <img src="${dataUrl}" alt="${filename}">
+      <div class="ts">${fmtTime(t)}</div>
+      <button class="dl" onclick="downloadFrame(${i},event)">⬇️</button>
+    `;
+    div.onclick = (e) => { if(e.target.tagName !== 'BUTTON') toggleSelectFrame(i, div); };
+    grid.appendChild(div);
+
+    const pct = Math.round(((i+1)/timestamps.length)*100);
+    $('progressFill').style.width = pct + '%';
+    setText('progressText', `Extraindo frame ${i+1} de ${timestamps.length}...`);
+    await new Promise(r => setTimeout(r, 50));
+  }
+
+  // Auto-select key frames (first, middle-ish, last, and a few others)
+  const keyIndices = [0];
+  if(extractedFrames.length > 3) keyIndices.push(Math.floor(extractedFrames.length/3), Math.floor(extractedFrames.length*2/3));
+  if(extractedFrames.length > 1) keyIndices.push(extractedFrames.length-1);
+  keyIndices.forEach(idx => {
+    if(grid.children[idx]) {
+      grid.children[idx].style.border = '2px solid var(--accent)';
+      grid.children[idx].style.boxShadow = '0 0 12px var(--accent-glow)';
+    }
+    selectedFrames.push(idx);
+  });
+  selectedFrames = [...new Set(selectedFrames)].sort((a,b)=>a-b);
+
+  $('progressFill').style.width = '100%';
+  setText('progressText', `${extractedFrames.length} frames extraídos! ${selectedFrames.length} selecionados automaticamente.`);
+  show('frameActions');
+  show('step3');
+  $('step3').scrollIntoView({ behavior: 'smooth' });
+}
+
+function toggleSelectFrame(idx, el){
+  const pos = selectedFrames.indexOf(idx);
+  if(pos > -1){
+    selectedFrames.splice(pos, 1);
+    el.style.border = '1px solid var(--glass-border)';
+    el.style.boxShadow = 'none';
+  } else {
+    selectedFrames.push(idx);
+    el.style.border = '2px solid var(--accent)';
+    el.style.boxShadow = '0 0 12px var(--accent-glow)';
+  }
+  selectedFrames.sort((a,b)=>a-b);
+}
+
+function downloadFrame(idx, e){
+  e.stopPropagation();
+  const f = extractedFrames[idx];
+  const a = document.createElement('a');
+  a.href = f.dataUrl;
+  a.download = f.filename;
+  a.click();
+}
+
+function downloadAll(){
+  if(!extractedFrames.length) return;
+  const zip = new JSZip();
+  const folder = zip.folder('frames');
+  extractedFrames.forEach(f => {
+    const base64 = f.dataUrl.split(',')[1];
+    folder.file(f.filename, base64, {base64:true});
+  });
+  zip.generateAsync({type:'blob'}).then(blob => {
+    saveAs(blob, 'frames_' + Date.now() + '.zip');
+  });
+}
+
+function clearFrames(){
+  extractedFrames = [];
+  selectedFrames = [];
+  $('frameGrid').innerHTML = '';
+  hide('frameGrid');
+  hide('frameActions');
+  hide('progressWrap');
+  $('progressFill').style.width = '0%';
+}
+
+// ================== MODO API / EXPORTAÇÃO ==================
+function showApiMode(){ hide('step4b'); show('step4a'); $('step4a').scrollIntoView({behavior:'smooth'}); }
+function showExportMode(){ hide('step4a'); show('step4b'); $('step4b').scrollIntoView({behavior:'smooth'}); }
+
+function detectProvider(){
+  const key = $('apiKey').value.trim();
+  const badge = $('providerBadge');
+  if(!key){ badge.className='api-status warn'; badge.textContent='Aguardando chave...'; return; }
+  if(key.startsWith('AIza')){ badge.className='api-status ok'; badge.textContent='Google Gemini detectado'; }
+  else if(key.startsWith('sk-ant')){ badge.className='api-status ok'; badge.textContent='Anthropic (Claude) detectado'; }
+  else if(key.startsWith('sk-') || key.startsWith('org-')){ badge.className='api-status ok'; badge.textContent='OpenAI detectado'; }
+  else { badge.className='api-status err'; badge.textContent='Provedor não reconhecido'; }
+}
+
+function getShortDuration(){
+  const val = $('shortDuration').value;
+  if(val !== 'auto') return val;
+  if(videoDuration <= 15) return '30-40 segundos';
+  if(videoDuration <= 30) return '40-50 segundos';
+  if(videoDuration <= 60) return '45-55 segundos';
+  if(videoDuration <= 120) return '55-65 segundos';
+  return '60-70 segundos';
+}
+
+function buildCactoPrompt(includeFrames=true){
+  const natural = $('toggleNatural').checked;
+  const youtube = $('toggleYoutube').checked;
+  const trans = $('toggleTranscription').checked ? $('transcriptionText').value.trim() : '';
+  const duration = getShortDuration();
+
+  let prompt = `# MISSÃO
+Você é o roteirista oficial do canal "Código da Natureza".
+Sua missão NÃO é descrever o vídeo. Sua missão é descobrir a história escondida por trás dele.`;
+
+  if(includeFrames){
+    prompt += `
+
+Você receberá frames extraídos do vídeo em sequência. Analise todos para entender a evolução da cena.`;
+  }
+  if(trans){
+    prompt += `
+
+TRANSCRIÇÃO / INFORMAÇÕES ADICIONAIS:
+${trans}`;
+  }
+
+  prompt += `
+
+# COMO PENSAR
+Antes de escrever qualquer roteiro, responda internamente:
+`;
+  prompt += `1. O que realmente está acontecendo?
+`;
+  prompt += `2. Qual é o conflito principal?
+`;
+  prompt += `3. Existe algum comportamento inesperado?
+`;
+  prompt += `4. Existe alguma estratégia?
+`;
+  prompt += `5. Existe algum detalhe que a maioria das pessoas provavelmente não percebe?
+`;
+  prompt += `6. Existe alguma informação científica ou comportamental que explica essa cena?
+`;
+  prompt += `7. Qual é o momento de maior tensão?
+`;
+  prompt += `8. Qual informação fará o espectador pensar: "Nunca tinha percebido isso."
+`;
+  prompt += `
+O objetivo NÃO é narrar. O objetivo é EXPLICAR.`;
+
+  prompt += `
+
+# PROIBIDO
+`;
+  prompt += `Nunca escreva frases como: "O leão está correndo.", "A cobra aparece.", "O animal olha.", "O homem anda."
+`;
+  prompt += `Isso o espectador já está vendo. Você só deve dizer algo que agregue conhecimento.`;
+
+  prompt += `
+
+# ESTILO
+`;
+  prompt += `Escreva como um narrador de documentários modernos. Tom: sério, inteligente, envolvente, objetivo, cinematográfico, fácil de entender.
+`;
+  prompt += `Evite exageros e afirmações sem base. Quando a cena não permitir uma conclusão definitiva, use "provavelmente", "é possível que" ou "esse comportamento costuma ocorrer quando...".`;
+
+  if(natural){
+    prompt += `
+
+# ESTILO NATURAL (ATIVADO)
+`;
+    prompt += `Aplique linguagem conversacional: "Olha isso...", "Agora presta atenção...", "Tem um detalhe..."
+`;
+    prompt += `Use apelidos carismáticos para os animais quando apropriado (ex: filhote = "bolinha de pelos", leão = "grandalhão", onça = "fantasma da floresta").
+`;
+    prompt += `Inclua comparações criativas ("Como um ninja", "Como um jogador de xadrez", "Como um paraquedas").
+`;
+    prompt += `Adicione microrretenção a cada poucos segundos: "Mas existe um detalhe...", "É aqui que tudo muda..."
+`;
+    prompt += `Use humor leve quando natural: "Esse danadinho...", "Esse preguiçoso profissional..."
+`;
+    prompt += `Mantenha ritmo dinâmico: frases curtas alternando informação → comentário → curiosidade.
+`;
+    prompt += `Transmita emoção: curiosidade, surpresa, admiração.`;
+  }
+
+  prompt += `
+
+# ESTRUTURA (MÉTODO CACTO)
+`;
+  prompt += `Duração do Shorts: ${duration}
+
+`;
+  prompt += `## C - Curiosidade (0-3s)
+`;
+  prompt += `Comece criando uma lacuna de curiosidade. Exemplos: "Esse animal já tomou uma decisão...", "Ninguém percebeu o detalhe mais importante.", "O que acontece agora muda tudo." Nunca revele imediatamente.
+
+`;
+  prompt += `## A - Atenção
+Explique rapidamente a situação. Sem enrolação.
+
+`;
+  prompt += `## C - Conhecimento
+Explique o motivo. Fale sobre: comportamento animal, ciência, estratégia, sobrevivência, evolução, curiosidade. Nunca apenas descreva.
+
+`;
+  prompt += `## T - Tensão
+A cada poucos segundos reabra uma curiosidade. Exemplos: "Mas existe um detalhe...", "Só que isso ainda não é o mais impressionante...", "O problema é que..."
+
+`;
+  prompt += `## O - Outcome
+Finalize com uma conclusão marcante. Exemplo: "Na natureza, sobreviver quase nunca depende de força. Depende da decisão certa."
+
+`;
+  prompt += `# RETENÇÃO
+Durante todo o roteiro mantenha perguntas abertas na mente do espectador. Sempre gere expectativa. Evite responder tudo rapidamente.`;
+
+  prompt += `
+
+# SAÍDA
+Retorne exatamente neste formato:
+
+`;
+  prompt += `----------------------------------
+`;
+  prompt += `TÍTULO
+
+HOOK
+
+CONTEXTO
+
+ANÁLISE
+
+MINI HOOK
+
+FINAL
+
+LEGENDAS IMPORTANTES
+
+TAGS
+
+PALAVRAS-CHAVE
+`;
+  prompt += `----------------------------------
+`;
+  prompt += `
+IMPORTANTE: Se a análise não for suficiente para afirmar algo com certeza, informe que se trata de uma hipótese baseada no comportamento normalmente observado.`;
+
+  if(youtube){
+    prompt += `
+
+# PACOTE YOUTUBE (GERAR TAMBÉM)
+Além do roteiro CACTO acima, gere também:
+`;
+    prompt += `- 3 títulos otimizados para YouTube (curtos, com curiosidade ou pergunta provocativa)
+`;
+    prompt += `- Descrição completa com hook, bullets e CTAs
+`;
+    prompt += `- 15 hashtags estratégicas (grandes + nichadas + #Shorts)
+`;
+    prompt += `- 20 tags SEO para o campo Tags do YouTube Studio
+`;
+    prompt += `- 3 overlays/capas (textos curtos para tela/thumbnail)
+`;
+    prompt += `- Sugestão de thumbnail (elemento principal, cores, texto, destaque)
+`;
+    prompt += `- Timestamps dos momentos-chave baseado nos frames
+`;
+    prompt += `- Comentário pinado sugerido para fixar após publicar
+`;
+    prompt += `Separe claramente cada seção com títulos em maiúsculas.`;
+  }
+
+  return prompt;
+}
+
+// ================== API GENERATION ==================
+async function generateWithApi(){
+  const key = $('apiKey').value.trim();
+  if(!key){ alert('Cole sua chave de API'); return; }
+
+  const provider = $('providerBadge').textContent;
+  if(provider.includes('não reconhecido')){ alert('Chave de API não reconhecida. Use OpenAI, Gemini ou Anthropic.'); return; }
+
+  let model = $('apiModel').value;
+  if(model === 'auto'){
+    if(key.startsWith('AIza')) model = 'gemini-2.0-flash';
+    else if(key.startsWith('sk-ant')) model = 'claude-3-5-sonnet-20241022';
+    else model = 'gpt-4o-mini';
+  }
+
+  const btn = $('apiGenBtn');
+  const btnText = $('apiGenText');
+  btn.disabled = true;
+  btnText.innerHTML = '<span class="spinner"></span> Gerando...';
+
+  // Select best frames (max 8 for API to avoid token limits)
+  const bestFrames = selectedFrames.length > 0
+    ? selectedFrames.slice(0, Math.min(selectedFrames.length, 8)).map(i => extractedFrames[i])
+    : extractedFrames.slice(0, 8);
+
+  const promptText = buildCactoPrompt(true);
+
+  try {
+    let resultText = '';
+    if(key.startsWith('AIza')){
+      resultText = await callGemini(key, model, promptText, bestFrames);
+    } else if(key.startsWith('sk-ant')){
+      resultText = await callClaude(key, model, promptText, bestFrames);
+    } else {
+      resultText = await callOpenAI(key, model, promptText, bestFrames);
+    }
+
+    // Split result into roteiro and youtube package
+    const parts = splitResult(resultText);
+    $('roteiroOut').textContent = parts.roteiro;
+    $('youtubeOut').textContent = parts.youtube;
+    show('apiResult');
+    $('apiResult').scrollIntoView({behavior:'smooth'});
+  } catch(err) {
+    alert('Erro na API: ' + err.message);
+  } finally {
+    btn.disabled = false;
+    btnText.textContent = '🚀 Gerar Roteiro';
+  }
+}
+
+function splitResult(text){
+  const lower = text.toLowerCase();
+  const markers = ['pacote youtube', 'youtube package', '## pacote youtube', '# pacote youtube', '--- pacote youtube', 'youtube seo'];
+  let splitIdx = -1;
+  for(const m of markers){
+    const idx = lower.indexOf(m);
+    if(idx !== -1){ splitIdx = idx; break; }
+  }
+  if(splitIdx === -1){
+    // Try to find "TÍTULOS" or "HASHTAGS" as secondary markers
+    const sec = ['títulos otimizados', 'hashtags estratégicas', 'descrição completa', 'tags seo'];
+    for(const m of sec){
+      const idx = lower.indexOf(m);
+      if(idx !== -1 && idx > text.length * 0.3){ splitIdx = idx; break; }
+    }
+  }
+  if(splitIdx === -1) return { roteiro: text, youtube: '(Pacote YouTube não foi gerado separadamente. Veja o roteiro completo acima.)' };
+  return {
+    roteiro: text.substring(0, splitIdx).trim(),
+    youtube: text.substring(splitIdx).trim()
+  };
+}
+
+// --- Gemini ---
+async function callGemini(key, model, promptText, frames){
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
+  const parts = [{ text: promptText }];
+  for(const f of frames){
+    const base64 = f.dataUrl.split(',')[1];
+    parts.push({
+      inlineData: { mimeType: f.dataUrl.split(';')[0].split(':')[1], data: base64 }
+    });
+  }
+  const body = {
+    contents: [{ role: 'user', parts }],
+    generationConfig: { temperature: 0.8, maxOutputTokens: 8192 }
+  };
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  const data = await res.json();
+  if(!res.ok) throw new Error(data.error?.message || JSON.stringify(data.error));
+  return data.candidates?.[0]?.content?.parts?.[0]?.text || 'Sem resposta';
+}
+
+// --- OpenAI ---
+async function callOpenAI(key, model, promptText, frames){
+  const url = 'https://api.openai.com/v1/chat/completions';
+  const content = [{ type: 'text', text: promptText }];
+  for(const f of frames){
+    content.push({
+      type: 'image_url',
+      image_url: { url: f.dataUrl, detail: 'low' }
+    });
+  }
+  const body = {
+    model: model,
+    messages: [{ role: 'user', content }],
+    max_tokens: 4096,
+    temperature: 0.8
+  };
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  const data = await res.json();
+  if(!res.ok) throw new Error(data.error?.message || JSON.stringify(data.error));
+  return data.choices?.[0]?.message?.content || 'Sem resposta';
+}
+
+// --- Claude ---
+async function callClaude(key, model, promptText, frames){
+  const url = 'https://api.anthropic.com/v1/messages';
+  const content = [];
+  for(const f of frames){
+    const base64 = f.dataUrl.split(',')[1];
+    const mime = f.dataUrl.split(';')[0].split(':')[1];
+    content.push({ type: 'image', source: { type: 'base64', media_type: mime, data: base64 } });
+  }
+  content.push({ type: 'text', text: promptText });
+  const body = {
+    model: model,
+    max_tokens: 4096,
+    temperature: 0.8,
+    messages: [{ role: 'user', content }]
+  };
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  const data = await res.json();
+  if(!res.ok) throw new Error(data.error?.message || JSON.stringify(data.error));
+  return data.content?.[0]?.text || 'Sem resposta';
+}
+
+// ================== EXPORTAÇÃO ZIP ==================
+async function exportPackage(){
+  const btn = $('exportBtn');
+  const btnText = $('exportText');
+  btn.disabled = true;
+  btnText.innerHTML = '<span class="spinner"></span> Gerando pacote...';
+
+  const zip = new JSZip();
+  const framesFolder = zip.folder('frames');
+
+  // Select best frames for export (max 12)
+  const bestFrames = selectedFrames.length > 0
+    ? selectedFrames.slice(0, Math.min(selectedFrames.length, 12)).map(i => extractedFrames[i])
+    : extractedFrames.slice(0, 12);
+
+  bestFrames.forEach(f => {
+    const base64 = f.dataUrl.split(',')[1];
+    framesFolder.file(f.filename, base64, {base64:true});
+  });
+
+  const promptText = buildCactoPrompt(true);
+  zip.file('prompt.txt', promptText);
+
+  const readme = `CÓDIGO DA NATUREZA — PACOTE DE EXPORTAÇÃO
+==========================================
+
+INSTRUÇÕES DE USO:
+
+1. Descompacte este arquivo ZIP.
+2. Você encontrará a pasta "frames/" com as imagens extraídas do vídeo.
+3. Abra o arquivo "prompt.txt" e copie TODO o conteúdo.
+4. Acesse Kimi, ChatGPT, Claude ou qualquer IA de sua preferência.
+5. Cole o prompt e anexe as imagens da pasta "frames/" (em ordem).
+6. A IA gerará o roteiro CACTO completo + Pacote YouTube.
+
+DICAS:
+- As imagens estão numeradas em ordem cronológica.
+- Envie as imagens na ordem correta para a análise fazer sentido.
+- Se a IA tiver limite de imagens, envie as 4-8 mais importantes.
+- O prompt já inclui o método CACTO, Estilo Natural e Pacote YouTube (se ativados no app).
+
+GERADO EM: ${new Date().toLocaleString('pt-BR')}
+DURAÇÃO DO SHORTS SUGERIDA: ${getShortDuration()}
+FRAMES INCLUÍDOS: ${bestFrames.length}
+`;
+  zip.file('LEIA-ME.txt', readme);
+
+  await zip.generateAsync({type:'blob'}).then(blob => {
+    saveAs(blob, 'Codigo_da_Natureza_PACOTE_' + Date.now() + '.zip');
+  });
+
+  show('exportDone');
+  btn.disabled = false;
+  btnText.textContent = '📦 Gerar Pacote ZIP';
+}
+
+// ================== UTILS ==================
+function copyPane(id){
+  const text = $(id).textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = event.target;
+    const old = btn.textContent;
+    btn.textContent = '✅ Copiado!';
+    setTimeout(() => btn.textContent = old, 1500);
+  });
+}
+
+function downloadResult(type){
+  const text = type === 'roteiro' ? $('roteiroOut').textContent : $('youtubeOut').textContent;
+  const name = type === 'roteiro' ? 'roteiro_cacto.txt' : 'pacote_youtube.txt';
+  const blob = new Blob([text], {type:'text/plain;charset=utf-8'});
+  saveAs(blob, name);
+}
+</script>
+</body>
+</html>
